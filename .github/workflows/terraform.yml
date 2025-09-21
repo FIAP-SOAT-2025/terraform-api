@@ -249,12 +249,52 @@ jobs:
         with:
           version: 'v1.28.0'
       
+      - name: Check if EKS cluster exists
+        id: check-cluster
+        run: |
+          if aws eks describe-cluster --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }} &> /dev/null; then
+            echo "cluster-exists=true" >> $GITHUB_OUTPUT
+            echo "EKS cluster exists, configuring kubectl..."
+          else
+            echo "cluster-exists=false" >> $GITHUB_OUTPUT
+            echo "EKS cluster not found, skipping kubectl configuration"
+          fi
+      
       - name: Configure kubectl
+        if: steps.check-cluster.outputs.cluster-exists == 'true'
         run: |
           aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+          kubectl get nodes || echo "Failed to get nodes, but continuing..."
       
       - name: Terraform Init
         run: terraform init
       
+      - name: Check Terraform State
+        id: check-state
+        run: |
+          if terraform show &> /dev/null; then
+            echo "state-exists=true" >> $GITHUB_OUTPUT
+            echo "Terraform state found"
+          else
+            echo "state-exists=false" >> $GITHUB_OUTPUT
+            echo "No Terraform state found"
+          fi
+      
+      - name: Terraform Plan Destroy
+        if: steps.check-state.outputs.state-exists == 'true'
+        run: terraform plan -destroy -no-color
+        continue-on-error: true
+      
       - name: Terraform Destroy
-        run: terraform destroy -auto-approve
+        if: steps.check-state.outputs.state-exists == 'true'
+        run: |
+          echo "Destroying API infrastructure..."
+          terraform destroy -auto-approve
+      
+      - name: Verify Destruction
+        run: |
+          echo "Verifying resource destruction..."
+          if [ "${{ steps.check-cluster.outputs.cluster-exists }}" == "true" ]; then
+            kubectl get pods -n lanchonete-tc2 2>/dev/null || echo "Namespace lanchonete-tc2 destroyed or not found"
+          fi
+          echo "API destroy job completed"

@@ -272,9 +272,10 @@ jobs:
       - name: Check Terraform State
         id: check-state
         run: |
-          if terraform show &> /dev/null; then
+          if [ -f "terraform.tfstate" ]; then
             echo "state-exists=true" >> $GITHUB_OUTPUT
-            echo "Terraform state found"
+            echo "Terraform state found. Contents:"
+            cat terraform.tfstate
           else
             echo "state-exists=false" >> $GITHUB_OUTPUT
             echo "No Terraform state found"

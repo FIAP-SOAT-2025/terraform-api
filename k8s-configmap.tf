@@ -1,6 +1,6 @@
 resource "kubectl_manifest" "configmap" {
-    depends_on = [kubectl_manifest.namespace]
-    yaml_body = <<YAML
+  depends_on = [kubectl_manifest.namespace]
+  yaml_body  = <<YAML
 apiVersion: v1
 kind: ConfigMap
 metadata:

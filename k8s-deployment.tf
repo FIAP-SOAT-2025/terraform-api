@@ -1,11 +1,11 @@
 resource "kubectl_manifest" "deployment" {
-    depends_on = [
-      kubectl_manifest.namespace,
-      kubectl_manifest.db_migrate_job,
-      kubectl_manifest.secrets,
-      kubectl_manifest.configmap
-    ]
-    yaml_body = <<YAML
+  depends_on = [
+    kubectl_manifest.namespace,
+    kubectl_manifest.db_migrate_job,
+    kubectl_manifest.secrets,
+    kubectl_manifest.configmap
+  ]
+  yaml_body = <<YAML
 apiVersion: apps/v1
 kind: Deployment
 metadata:

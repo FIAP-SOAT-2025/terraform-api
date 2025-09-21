@@ -1,0 +1,259 @@
+name: API Deploy
+
+on:
+  push:
+    branches: [main, develop]
+    paths: ['/**']
+  pull_request:
+    branches: [main]
+    paths: ['/**']
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Action to perform'
+        required: true
+        default: 'plan'
+        type: choice
+        options:
+          - plan
+          - apply
+          - destroy
+
+env:
+  AWS_REGION: us-east-1
+  TF_VERSION: 1.6.0
+  EKS_CLUSTER_NAME: eks-tc3-g38-lanchonete
+
+jobs:
+  check-dependencies:
+    name: Check Dependencies
+    runs-on: ubuntu-latest
+    environment: production
+    outputs:
+      infra-exists: ${{ steps.check-deps.outputs.infra-exists }}
+      db-exists: ${{ steps.check-deps.outputs.db-exists }}
+    
+    steps:
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+      
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'v1.28.0'
+      
+      - name: Check Dependencies
+        id: check-deps
+        run: |
+          # Check EKS cluster
+          if aws eks describe-cluster --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }} &> /dev/null; then
+            echo "infra-exists=true" >> $GITHUB_OUTPUT
+            echo "EKS cluster exists"
+            
+            # Configure kubectl
+            aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+            
+            # Check database namespace
+            if kubectl get namespace lanchonete-db &> /dev/null; then
+              echo "db-exists=true" >> $GITHUB_OUTPUT
+              echo "Database namespace exists"
+              
+              # Check database service
+              if kubectl get service postgres-db-service -n lanchonete-db &> /dev/null; then
+                echo "Database service exists"
+              else
+                echo "Database service not found"
+                echo "db-exists=false" >> $GITHUB_OUTPUT
+              fi
+            else
+              echo "db-exists=false" >> $GITHUB_OUTPUT
+              echo "Database namespace not found"
+            fi
+          else
+            echo "infra-exists=false" >> $GITHUB_OUTPUT
+            echo "db-exists=false" >> $GITHUB_OUTPUT
+            echo "EKS cluster not found"
+          fi
+
+  terraform-check:
+    name: Terraform Check
+    needs: check-dependencies
+    runs-on: ubuntu-latest
+    environment: production
+    if: needs.check-dependencies.outputs.infra-exists == 'true' && needs.check-dependencies.outputs.db-exists == 'true'
+    defaults:
+      run:
+        working-directory: ./
+    
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+      
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+      
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'v1.28.0'
+      
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+          kubectl cluster-info
+      
+      - name: Terraform Init
+        run: terraform init
+      
+      - name: Terraform Format Check
+        run: terraform fmt -check
+      
+      - name: Terraform Validate
+        run: terraform validate
+      
+      - name: Terraform Plan
+        run: terraform plan -no-color
+
+  terraform-apply:
+    name: API Deploy
+    needs: [check-dependencies, terraform-check]
+    runs-on: ubuntu-latest
+    if: needs.check-dependencies.outputs.infra-exists == 'true' && needs.check-dependencies.outputs.db-exists == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event.inputs.action == 'apply')
+    defaults:
+      run:
+        working-directory: ./
+    environment: production
+    
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+      
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+      
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'v1.28.0'
+      
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+          kubectl get nodes
+      
+      - name: Terraform Init
+        run: terraform init
+      
+      - name: Terraform Plan
+        run: terraform plan -out=tfplan
+      
+      - name: Terraform Apply
+        run: terraform apply -auto-approve tfplan
+      
+      - name: Verify API Deployment
+        run: |
+          echo "Waiting for API pod to be ready..."
+          kubectl wait --for=condition=ready pod -l app=lanchonete-api -n lanchonete-tc2 --timeout=300s
+          kubectl get pods -n lanchonete-tc2
+          kubectl get services -n lanchonete-tc2
+      
+      - name: Get LoadBalancer URL
+        id: get-url
+        run: |
+          echo "Waiting for LoadBalancer to get external IP..."
+          sleep 60
+          LB_HOSTNAME=$(kubectl get svc api-service -n lanchonete-tc2 -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+          if [ -n "$LB_HOSTNAME" ]; then
+            echo "loadbalancer-url=http://$LB_HOSTNAME" >> $GITHUB_OUTPUT
+            echo "LoadBalancer URL: http://$LB_HOSTNAME"
+          else
+            echo "LoadBalancer still provisioning..."
+            echo "loadbalancer-url=pending" >> $GITHUB_OUTPUT
+          fi
+      
+      - name: Health Check
+        if: steps.get-url.outputs.loadbalancer-url != 'pending'
+        run: |
+          URL="${{ steps.get-url.outputs.loadbalancer-url }}/health"
+          echo "Testing health endpoint: $URL"
+          for i in {1..5}; do
+            if curl -f $URL; then
+              echo "Health check passed!"
+              break
+            else
+              echo "Attempt $i failed, retrying in 30s..."
+              sleep 30
+            fi
+          done
+      
+      - name: Output API Info
+        run: |
+          echo "API deployed successfully!"
+          echo "Namespace: lanchonete-tc2"
+          echo "Service: api-service"
+          echo "LoadBalancer: ${{ steps.get-url.outputs.loadbalancer-url }}"
+
+  terraform-destroy:
+    name: API Destroy
+    runs-on: ubuntu-latest
+    if: github.event.inputs.action == 'destroy'
+    defaults:
+      run:
+        working-directory: ./
+    environment: production
+    
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+      
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+      
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'v1.28.0'
+      
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+      
+      - name: Terraform Init
+        run: terraform init
+      
+      - name: Terraform Destroy
+        run: terraform destroy -auto-approve

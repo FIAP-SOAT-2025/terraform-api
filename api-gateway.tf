@@ -33,7 +33,7 @@ resource "aws_api_gateway_integration" "proxy_integration" {
   resource_id = aws_api_gateway_resource.proxy.id
   http_method = aws_api_gateway_method.proxy_method.http_method
 
-  type                    = "http_proxy"
+  type                    = "HTTP_PROXY"
   integration_http_method = "ANY"
   uri                     = "http://${data.aws_lb.internal_lb.dns_name}/{proxy}"
   connection_type         = "VPC_LINK"
@@ -48,9 +48,18 @@ resource "aws_api_gateway_deployment" "deployment" {
   depends_on = [aws_api_gateway_integration.proxy_integration]
 
   rest_api_id = aws_api_gateway_rest_api.api_gateway.id
-  stage_name  = "v1"
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+resource "aws_api_gateway_stage" "v1" {
+  deployment_id = aws_api_gateway_deployment.deployment.id
+  rest_api_id   = aws_api_gateway_rest_api.api_gateway.id
+  stage_name    = "v1"
 }
 
 output "api_gateway_url" {
-  value = aws_api_gateway_deployment.deployment.invoke_url
+  value = aws_api_gateway_stage.v1.invoke_url
 }

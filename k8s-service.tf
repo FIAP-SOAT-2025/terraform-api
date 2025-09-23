@@ -6,6 +6,8 @@ kind: Service
 metadata:
   name: api-service
   namespace: lanchonete-tc2
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-internal: "true"
 spec:
   selector:
     app: lanchonete-api

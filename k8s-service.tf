@@ -2,6 +2,10 @@ resource "kubernetes_service" "api_service" {
   metadata {
     name      = "api-service"
     namespace = "lanchonete-tc2"
+    annotations = {
+      # Network Load Balancer (NLB)
+      "service.beta.kubernetes.io/aws-load-balancer-type" = "nlb" 
+    }
   }
   spec {
     selector = {
@@ -12,7 +16,7 @@ resource "kubernetes_service" "api_service" {
       port        = 80
       target_port = 3000
     }
-    type = "NodePort"
+    type = "LoadBalancer"
   }
   depends_on = [kubernetes_namespace.lanchonete_ns]
 }

@@ -8,7 +8,8 @@ output "api_namespace" {
   value       = "lanchonete-tc2"
 }
 
-output "api_load_balancer_hostname" {
-  description = "Hostname do LoadBalancer da API"
-  value       = "Será disponibilizado após criação do LoadBalancer"
+
+output "lanchonete_api_listener_arn" {
+  description = "The ARN of the NLB Listener for the Lanchonete API service."
+  value       = data.aws_lb_listener.api_listener.arn
 }

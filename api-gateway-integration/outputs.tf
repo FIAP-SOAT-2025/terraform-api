@@ -1,5 +1,3 @@
-# /api-gateway-integration/outputs.tf
-
 output "api_gateway_id" {
   description = "ID do API Gateway que está sendo usado para a integração."
   value       = data.terraform_remote_state.infra.outputs.api_gateway_id
@@ -23,5 +21,5 @@ output "api_gateway_invoke_url" {
 output "DEBUG_load_balancer_hostname_from_api_state" {
   description = "VALOR DE DEBUG: Mostra o hostname lido do estado remoto da API."
   value       = data.terraform_remote_state.api.outputs.api_load_balancer_hostname
-  sensitive   = false # Mude para false para ver o valor no terminal
+  sensitive   = false
 }

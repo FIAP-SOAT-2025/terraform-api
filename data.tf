@@ -17,3 +17,21 @@ data "aws_lb_listener" "api_listener" {
   load_balancer_arn = data.aws_lb.api_lb.arn
   port              = 80
 }
+
+data "terraform_remote_state" "db" {
+  backend = "s3"
+  config = {
+    bucket = "terraform-state-tc3-g38-lanchonete"
+    key    = "db/terraform.tfstate"
+    region = "us-east-1"
+  }
+}
+
+data "terraform_remote_state" "infra" {
+  backend = "s3"
+  config = {
+    bucket = "terraform-state-tc3-g38-lanchonete"
+    key    = "infra/terraform.tfstate"
+    region = "us-east-1"
+  }
+}

@@ -3,7 +3,6 @@ resource "kubernetes_service" "api_service" {
     name      = "api-service"
     namespace = "lanchonete-tc2"
     annotations = {
-      # Network Load Balancer (NLB)
       "service.beta.kubernetes.io/aws-load-balancer-type" = "nlb" 
     }
   }

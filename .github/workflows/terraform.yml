@@ -31,7 +31,6 @@ jobs:
     environment: production
     outputs:
       infra-exists: ${{ steps.check-deps.outputs.infra-exists }}
-      db-exists: ${{ steps.check-deps.outputs.db-exists }}
     
     steps:
       - name: Configure AWS Credentials
@@ -42,11 +41,6 @@ jobs:
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_REGION }}
       
-      - name: Setup kubectl
-        uses: azure/setup-kubectl@v3
-        with:
-          version: 'v1.28.0'
-      
       - name: Check Dependencies
         id: check-deps
         run: |
@@ -54,29 +48,8 @@ jobs:
           if aws eks describe-cluster --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }} &> /dev/null; then
             echo "infra-exists=true" >> $GITHUB_OUTPUT
             echo "EKS cluster exists"
-            
-            # Configure kubectl
-            aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
-            
-            # Check database namespace
-            if kubectl get namespace lanchonete-db &> /dev/null; then
-              echo "db-exists=true" >> $GITHUB_OUTPUT
-              echo "Database namespace exists"
-              
-              # Check database service
-              if kubectl get service postgres-db-service -n lanchonete-db &> /dev/null; then
-                echo "Database service exists"
-              else
-                echo "Database service not found"
-                echo "db-exists=false" >> $GITHUB_OUTPUT
-              fi
-            else
-              echo "db-exists=false" >> $GITHUB_OUTPUT
-              echo "Database namespace not found"
-            fi
           else
             echo "infra-exists=false" >> $GITHUB_OUTPUT
-            echo "db-exists=false" >> $GITHUB_OUTPUT
             echo "EKS cluster not found"
           fi
 
@@ -85,11 +58,15 @@ jobs:
     needs: check-dependencies
     runs-on: ubuntu-latest
     environment: production
-    if: needs.check-dependencies.outputs.infra-exists == 'true' && needs.check-dependencies.outputs.db-exists == 'true'
+    if: needs.check-dependencies.outputs.infra-exists == 'true'
     defaults:
       run:
         working-directory: ./
-    
+    env:
+      TF_VAR_db_user: ${{ secrets.DB_USER }}
+      TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+      TF_VAR_db_name: ${{ secrets.DB_NAME }}
+      TF_VAR_access_token: ${{ secrets.ACCESS_TOKEN }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -133,12 +110,16 @@ jobs:
     name: API Deploy
     needs: [check-dependencies, terraform-check]
     runs-on: ubuntu-latest
-    if: needs.check-dependencies.outputs.infra-exists == 'true' && needs.check-dependencies.outputs.db-exists == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event.inputs.action == 'apply')
+    if: needs.check-dependencies.outputs.infra-exists == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event.inputs.action == 'apply')
     defaults:
       run:
         working-directory: ./
     environment: production
-    
+    env:
+      TF_VAR_db_user: ${{ secrets.DB_USER }}
+      TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+      TF_VAR_db_name: ${{ secrets.DB_NAME }}
+      TF_VAR_access_token: ${{ secrets.ACCESS_TOKEN }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -226,7 +207,11 @@ jobs:
       run:
         working-directory: ./
     environment: production
-    
+    env:
+      TF_VAR_db_user: ${{ secrets.DB_USER }}
+      TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+      TF_VAR_db_name: ${{ secrets.DB_NAME }}
+      TF_VAR_access_token: ${{ secrets.ACCESS_TOKEN }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4

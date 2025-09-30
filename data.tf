@@ -1,7 +1,7 @@
 
 resource "time_sleep" "wait_for_lb" {
   create_duration = "60s"
-  depends_on = [kubernetes_service.api_service]
+  depends_on      = [kubernetes_service.api_service]
 }
 
 

@@ -13,7 +13,7 @@ resource "kubernetes_ingress_v1" "api_ingress" {
     rule {
       http {
         path {
-          path = "/*"
+          path      = "/*"
           path_type = "ImplementationSpecific"
           backend {
             service {

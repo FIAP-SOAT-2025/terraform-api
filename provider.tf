@@ -1,8 +1,8 @@
 terraform {
   backend "s3" {
-    bucket         = "terraform-state-tc3-g38-lanchonete"
-    key            = "api/terraform.tfstate"
-    region         = "us-east-1"
+    bucket = "terraform-state-tc3-g38-lanchonete"
+    key    = "api/terraform.tfstate"
+    region = "us-east-1"
   }
 
   required_providers {
@@ -15,7 +15,7 @@ terraform {
       version = "~> 1.19.0"
     }
     kubernetes = {
-      source = "hashicorp/kubernetes"
+      source  = "hashicorp/kubernetes"
       version = "2.23.0"
     }
   }

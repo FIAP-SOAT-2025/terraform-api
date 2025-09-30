@@ -55,7 +55,7 @@ jobs:
     name: API Deploy
     needs: [check-dependencies]
     runs-on: ubuntu-latest
-    if: needs.check-dependencies.outputs.infra-exists == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event.inputs.action == 'apply')
+    if: needs.check-dependencies.outputs.infra-exists == 'true' && github.event.inputs.action == 'apply'
     defaults:
       run:
         working-directory: ./

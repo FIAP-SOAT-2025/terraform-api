@@ -12,12 +12,12 @@ on:
       action:
         description: 'Action to perform'
         required: true
-        default: 'plan'
+        default: 'apply'
         type: choice
         options:
-          - plan
           - apply
           - destroy
+          - api-gateway-integration
 
 env:
   AWS_REGION: us-east-1
@@ -31,7 +31,6 @@ jobs:
     environment: production
     outputs:
       infra-exists: ${{ steps.check-deps.outputs.infra-exists }}
-      db-exists: ${{ steps.check-deps.outputs.db-exists }}
     
     steps:
       - name: Configure AWS Credentials
@@ -41,11 +40,6 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_REGION }}
-      
-      - name: Setup kubectl
-        uses: azure/setup-kubectl@v3
-        with:
-          version: 'v1.28.0'
       
       - name: Check Dependencies
         id: check-deps
@@ -54,91 +48,24 @@ jobs:
           if aws eks describe-cluster --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }} &> /dev/null; then
             echo "infra-exists=true" >> $GITHUB_OUTPUT
             echo "EKS cluster exists"
-            
-            # Configure kubectl
-            aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
-            
-            # Check database namespace
-            if kubectl get namespace lanchonete-db &> /dev/null; then
-              echo "db-exists=true" >> $GITHUB_OUTPUT
-              echo "Database namespace exists"
-              
-              # Check database service
-              if kubectl get service postgres-db-service -n lanchonete-db &> /dev/null; then
-                echo "Database service exists"
-              else
-                echo "Database service not found"
-                echo "db-exists=false" >> $GITHUB_OUTPUT
-              fi
-            else
-              echo "db-exists=false" >> $GITHUB_OUTPUT
-              echo "Database namespace not found"
-            fi
           else
             echo "infra-exists=false" >> $GITHUB_OUTPUT
-            echo "db-exists=false" >> $GITHUB_OUTPUT
             echo "EKS cluster not found"
           fi
-
-  terraform-check:
-    name: Terraform Check
-    needs: check-dependencies
-    runs-on: ubuntu-latest
-    environment: production
-    if: needs.check-dependencies.outputs.infra-exists == 'true' && needs.check-dependencies.outputs.db-exists == 'true'
-    defaults:
-      run:
-        working-directory: ./
-    
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-      
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: ${{ env.TF_VERSION }}
-      
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
-          aws-region: ${{ env.AWS_REGION }}
-      
-      - name: Setup kubectl
-        uses: azure/setup-kubectl@v3
-        with:
-          version: 'v1.28.0'
-      
-      - name: Configure kubectl
-        run: |
-          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
-          kubectl cluster-info
-      
-      - name: Terraform Init
-        run: terraform init
-      
-      - name: Terraform Format Check
-        run: terraform fmt -check
-      
-      - name: Terraform Validate
-        run: terraform validate
-      
-      - name: Terraform Plan
-        run: terraform plan -no-color
-
   terraform-apply:
     name: API Deploy
-    needs: [check-dependencies, terraform-check]
+    needs: [check-dependencies]
     runs-on: ubuntu-latest
-    if: needs.check-dependencies.outputs.infra-exists == 'true' && needs.check-dependencies.outputs.db-exists == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event.inputs.action == 'apply')
+    if: needs.check-dependencies.outputs.infra-exists == 'true' && github.event.inputs.action == 'apply'
     defaults:
       run:
         working-directory: ./
     environment: production
-    
+    env:
+      TF_VAR_db_user: ${{ secrets.DB_USER }}
+      TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+      TF_VAR_db_name: ${{ secrets.DB_NAME }}
+      TF_VAR_access_token: ${{ secrets.ACCESS_TOKEN }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -226,7 +153,11 @@ jobs:
       run:
         working-directory: ./
     environment: production
-    
+    env:
+      TF_VAR_db_user: ${{ secrets.DB_USER }}
+      TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+      TF_VAR_db_name: ${{ secrets.DB_NAME }}
+      TF_VAR_access_token: ${{ secrets.ACCESS_TOKEN }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -299,3 +230,43 @@ jobs:
             kubectl get pods -n lanchonete-tc2 2>/dev/null || echo "Namespace lanchonete-tc2 destroyed or not found"
           fi
           echo "API destroy job completed"
+
+  terraform-api-gateway-integration-deploy:
+    name: API Gateway Integration Deploy
+    runs-on: ubuntu-latest
+    if: github.event.inputs.action == 'api-gateway-integration'
+    environment: production
+    defaults:
+      run:
+        working-directory: ./api-gateway-integration/
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Check AWS Credentials
+        run: aws sts get-caller-identity
+        
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Validate
+        run: terraform validate
+      
+      - name: Terraform Plan
+        run: terraform plan -out=tfplan
+      
+      - name: Terraform Apply
+        run: terraform apply -auto-approve tfplan

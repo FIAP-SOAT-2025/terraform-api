@@ -1,6 +1,6 @@
 resource "kubectl_manifest" "deployment" {
   depends_on = [
-    kubectl_manifest.namespace,
+    kubernetes_namespace.lanchonete_ns,
     kubectl_manifest.db_migrate_job,
     kubectl_manifest.secrets,
     kubectl_manifest.configmap

@@ -1,5 +1,5 @@
 resource "kubectl_manifest" "secrets" {
-  depends_on = [kubectl_manifest.namespace]
+  depends_on = [kubernetes_namespace.lanchonete_ns]
   yaml_body  = <<YAML
 apiVersion: v1
 kind: Secret
@@ -8,11 +8,10 @@ metadata:
   namespace: lanchonete-tc2
 type: Opaque
 data:
-  DB_USER: "YWRtaW4="
-  DB_PASSWORD: "YWRtaW4="
-  DB_NAME: "bGFuY2hvbmV0ZV9kYg=="
-  ACCESS_TOKEN: "VEVTVC0yMzI0MjEyOTg5MzMyNzIxLTA1MjEyMS1mZjZlMDE1NjM0M2RlYjgyNjQ2MzY2OTMwZjYyMmVjYS0zNzQwMTc5OTQ="
-  DATABASE_URL: "cG9zdGdyZXNxbDovL2FkbWluOmFkbWluQHBvc3RncmVzLWRiLXNlcnZpY2UubGFuY2hvbmV0ZS1kYi5zdmMuY2x1c3Rlci5sb2NhbDo1NDMyL2xhbmNob25ldGVfZGI/c2NoZW1hPXB1YmxpYw=="
-
+  DB_USER: ${base64encode(var.db_user)}
+  DB_PASSWORD: ${base64encode(var.db_password)}
+  DB_NAME: ${base64encode(var.db_name)}
+  ACCESS_TOKEN: ${base64encode(var.access_token)}
+  DATABASE_URL: ${base64encode("postgresql://${var.db_user}:${var.db_password}@${data.terraform_remote_state.db.outputs.db_instance_address}:${data.terraform_remote_state.db.outputs.db_instance_port}/${var.db_name}?schema=public")}
 YAML
 }

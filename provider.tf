@@ -1,9 +1,8 @@
 terraform {
   backend "s3" {
-    bucket         = "terraform-state-tc3-g38-lanchonete-api"
-    key            = "api/terraform.tfstate"
-    region         = "us-east-1"
-    dynamodb_table = "terraform-state-lock-table"
+    bucket = "terraform-state-tc3-g38-lanchonete"
+    key    = "api/terraform.tfstate"
+    region = "us-east-1"
   }
 
   required_providers {
@@ -15,7 +14,17 @@ terraform {
       source  = "gavinbunney/kubectl"
       version = "~> 1.19.0"
     }
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "2.23.0"
+    }
   }
+}
+
+provider "kubernetes" {
+  host                   = data.aws_eks_cluster.cluster.endpoint
+  cluster_ca_certificate = base64decode(data.aws_eks_cluster.cluster.certificate_authority[0].data)
+  token                  = data.aws_eks_cluster_auth.auth.token
 }
 
 provider "aws" {

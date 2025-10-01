@@ -1,18 +1,21 @@
-resource "kubectl_manifest" "service" {
-  depends_on = [kubectl_manifest.deployment]
-  yaml_body  = <<YAML
-apiVersion: v1
-kind: Service
-metadata:
-  name: api-service
-  namespace: lanchonete-tc2
-spec:
-  selector:
-    app: lanchonete-api
-  ports:
-    - protocol: TCP
-      port: 80
-      targetPort: 3000
-  type: LoadBalancer
-YAML
+resource "kubernetes_service" "api_service" {
+  metadata {
+    name      = "api-service"
+    namespace = "lanchonete-tc2"
+    annotations = {
+      "service.beta.kubernetes.io/aws-load-balancer-type" = "nlb"
+    }
+  }
+  spec {
+    selector = {
+      app = "lanchonete-api"
+    }
+    port {
+      protocol    = "TCP"
+      port        = 80
+      target_port = 3000
+    }
+    type = "LoadBalancer"
+  }
+  depends_on = [kubernetes_namespace.lanchonete_ns]
 }

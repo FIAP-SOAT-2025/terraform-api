@@ -1,87 +1,85 @@
-# Infraestrutura Terraform da API
+# Projeto de Implantação de API em EKS com Terraform
 
-Este projeto utiliza o Terraform para gerenciar a infraestrutura da API Lanchonete, que é implantada em um cluster Amazon EKS.
+Este projeto automatiza a implantação de uma aplicação em contêiner em um cluster Amazon EKS (Elastic Kubernetes Service) usando Terraform. A infraestrutura inclui a configuração de recursos Kubernetes, como `Deployment`, `Service`, `ConfigMap`, `Secrets`, e a integração com o AWS API Gateway.
 
-## Visão Geral do Projeto
+## Visão Geral da Arquitetura
 
-Este projeto Terraform provisiona os seguintes recursos:
+A arquitetura consiste nos seguintes componentes:
 
-*   **Namespace do Kubernetes:** Um namespace dedicado para os recursos da API.
-*   **Secrets do Kubernetes:** Para armazenar dados confidenciais, como credenciais de banco de dados. //TODO remover as secrets
-*   **ConfigMap do Kubernetes:** Para armazenar dados de configuração não confidenciais.
-*   **Implantação do Kubernetes:** Para implantar a aplicação da API Lanchonete.
-*   **Serviço Kubernetes:** Para expor a API à Internet através de um LoadBalancer.
-*   **Job de Migração de Banco de Dados:** Um Job do Kubernetes para executar migrações de banco de dados antes do início da aplicação.
+- **Amazon EKS**: O cluster Kubernetes onde a aplicação é implantada.
+- **AWS API Gateway (V2)**: Atua como um proxy para as requisições à aplicação, utilizando um `VPC Link` para comunicação privada.
+- **Kubernetes**:
+  - `Deployment`: Gerencia os pods da aplicação.
+  - `Service`: Expõe a aplicação através de um Network Load Balancer (NLB).
+  - `ConfigMap` e `Secrets`: Gerenciam a configuração e os segredos da aplicação.
+  - `Ingress`: Configura o roteamento de entrada para a aplicação.
+- **Terraform**: Orquestra a criação e o gerenciamento de todos os recursos da infraestrutura como código.
+- **GitHub Actions**: Automatiza o processo de CI/CD para implantação e destruição da infraestrutura.
 
 ## Pré-requisitos
 
-Antes de começar, certifique-se de ter o seguinte instalado:
+Antes de iniciar, certifique-se de que os seguintes pré-requisitos sejam atendidos:
 
-*   [Terraform](https://learn.hashicorp.com/tutorials/terraform/install-cli)
-*   [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-install.html)
-*   [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl/)
+- Um cluster EKS existente.
+- Um namespace de banco de dados (`lanchonete-db`) com um serviço de banco de dados em execução.
+- As credenciais da AWS configuradas corretamente no ambiente onde o Terraform será executado.
+- O backend do Terraform (S3 bucket) criado para armazenar o estado remoto.
 
-Você também precisará ter suas credenciais da AWS configuradas.
+## Como Usar
 
-## Configuração do Backend (S3 e DynamoDB)
+### Variáveis de Configuração
 
-Este projeto utiliza um bucket S3 para armazenar o estado do Terraform e uma tabela do DynamoDB para bloqueio de estado. Você precisará criar esses recursos em sua conta da AWS antes de poder implantar a infraestrutura.
+As variáveis do Terraform estão definidas no arquivo `vars.tf`. As variáveis sensíveis, como credenciais de banco de dados e tokens de acesso, devem ser fornecidas em um arquivo `.tfvars` ou através de variáveis de ambiente.
 
-**1. Crie o bucket S3:**
+Principais variáveis:
+
+- `aws_region`: A região da AWS onde os recursos serão implantados.
+- `projectName`: O nome do projeto.
+- `db_user`, `db_password`, `db_name`: Credenciais do banco de dados.
+- `access_token`: Token de acesso para integração com APIs externas.
+
+### Implantação Manual
+
+1.  **Inicialize o Terraform:**
+    ```bash
+    terraform init
+    ```
+
+2.  **Planeje a implantação:**
+    ```bash
+    terraform plan
+    ```
+
+3.  **Aplique a configuração:**
+    ```bash
+    terraform apply
+    ```
+
+### Destruição da Infraestrutura
+
+Para remover todos os recursos criados pelo Terraform, execute:
 
 ```bash
-aws s3api create-bucket --bucket "terraform-state-tc3-g38-lanchonete-api" --region us-east-1
+terraform destroy
 ```
 
-**2. Habilite o versionamento no bucket S3 (recomendado):**
+## CI/CD com GitHub Actions
 
-```bash
-aws s3api put-bucket-versioning --bucket "terraform-state-tc3-g38-lanchonete-api" --versioning-configuration Status=Enabled
-```
+O fluxo de trabalho de CI/CD, definido em `.github/workflows/terraform.yml`, automatiza a implantação e a destruição da infraestrutura.
 
-**3. Crie a tabela do DynamoDB para bloqueio de estado:**
+- **Gatilhos**: O workflow é acionado por `push` nas branches `main` e `develop`, `pull_request` para a `main`, ou manualmente através do `workflow_dispatch`.
+- **Jobs**:
+  - `check-dependencies`: Verifica se o cluster EKS e o namespace do banco de dados existem.
+  - `terraform-check`: Executa `terraform init`, `fmt`, `validate`, e `plan`.
+  - `terraform-apply`: Aplica a configuração do Terraform quando há um push na `main` ou o workflow é acionado com a ação `apply`.
+  - `terraform-destroy`: Destrói a infraestrutura quando o workflow é acionado com a ação `destroy`.
 
-```bash
-aws dynamodb create-table \
-    --table-name "terraform-state-lock-table" \
-    --attribute-definitions AttributeName=LockID,AttributeType=S \
-    --key-schema AttributeName=LockID,KeyType=HASH \
-    --provisioned-throughput ReadCapacityUnits=5,WriteCapacityUnits=5
-```
+## Estrutura do Projeto
 
-
-## Implantação e Destruição
-
-Este projeto utiliza o GitHub Actions para automatizar a implantação e destruição da infraestrutura.
-
-### Implantação
-
-Para implantar a infraestrutura, você pode fazer um push para a branch `main` ou acionar manualmente o fluxo de trabalho `API Deploy` com a ação `apply`.
-
-### Destruição
-
-Para destruir a infraestrutura, você deve acionar manualmente o fluxo de trabalho `API Deploy` com a ação `destroy`.
-
-## Variáveis de Entrada
-
-A seguir estão as variáveis de entrada usadas neste projeto:
-
-| Nome              | Descrição                               | Valor Padrão             |
-| ----------------- | ----------------------------------------- | ------------------------ |
-| `aws_region`      | A região da AWS para implantar os recursos    | `us-east-1`              |
-| `projectName`     | O nome do projeto                   | `tc3-g38-lanchonete`     |
-| `db_service_name` | O nome do serviço de banco de dados          | `postgres-db-service`    |
-| `db_namespace`    | O namespace do banco de dados             | `lanchonete-db`          |
-
-## Implantação do Kubernetes
-
-A API é implantada como uma Implantação do Kubernetes com a seguinte configuração:
-
-*   **Imagem:** `fealves/tc2:latest`
-*   **Réplicas:** 1
-*   **Porta do Contêiner:** 3000
-*   **Sondas:** Sondas de prontidão e atividade são configuradas para verificar o endpoint `/health`.
-*   **Variáveis de Ambiente:** A implantação usa um ConfigMap e um Segredo para injetar variáveis de ambiente.
-*   **Limites de Recursos:** O contêiner possui solicitações e limites de recursos para CPU e memória.
-
-```
+- `data.tf`: Define fontes de dados do Terraform, como o Load Balancer e o remote state.
+- `k8s-*.tf`: Define os recursos do Kubernetes a serem implantados no cluster EKS.
+- `provider.tf`: Configura os providers do Terraform (AWS, Kubernetes, Kubectl).
+- `vars.tf`: Declara as variáveis de entrada do Terraform.
+- `outputs.tf`: Define os outputs do Terraform.
+- `api-gateway-integration/`: Módulo Terraform para configurar a integração com o API Gateway.
+- `.github/workflows/terraform.yml`: Define o pipeline de CI/CD com GitHub Actions.

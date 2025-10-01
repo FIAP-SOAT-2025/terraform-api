@@ -1,5 +1,5 @@
 resource "kubectl_manifest" "configmap" {
-  depends_on = [kubectl_manifest.namespace]
+  depends_on = [kubernetes_namespace.lanchonete_ns]
   yaml_body  = <<YAML
 apiVersion: v1
 kind: ConfigMap

@@ -24,6 +24,8 @@ data "terraform_remote_state" "api" {
   }
 }
 
+data "aws_caller_identity" "current" {}
+
 provider "aws" {
   region = "us-east-1"
 }
@@ -70,3 +72,4 @@ resource "aws_lambda_function" "auth-middleware" {
   s3_bucket     = "lambda-code-tc3-g38"
   s3_key        = "middleware.zip"  
 }
+

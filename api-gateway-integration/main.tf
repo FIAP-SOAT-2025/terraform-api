@@ -56,6 +56,8 @@ resource "aws_lambda_function" "auth-user" {
   role          = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/LabRole"
   s3_bucket     = "lambda-code-tc3-g38"
   s3_key        = "auth-user.zip"
+  runtime       = "nodejs18.x"
+  handler       = "index.js"
 }
 
 resource "aws_lambda_function" "create-user" {
@@ -63,6 +65,8 @@ resource "aws_lambda_function" "create-user" {
   role          = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/LabRole"
   s3_bucket     = "lambda-code-tc3-g38"
   s3_key        = "create-user.zip"
+  runtime       = "nodejs18.x"
+  handler       = "index.js"
 }
 
 
@@ -70,6 +74,9 @@ resource "aws_lambda_function" "auth-middleware" {
   function_name = "middleware-function"
   role          = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/LabRole"
   s3_bucket     = "lambda-code-tc3-g38"
-  s3_key        = "middleware.zip"  
+  s3_key        = "middleware.zip"
+  runtime       = "nodejs18.x"
+  handler       = "index.js"
 }
+
 

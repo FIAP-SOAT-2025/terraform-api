@@ -58,6 +58,11 @@ resource "aws_lambda_function" "auth-user" {
   s3_key        = "auth-user.zip"
   runtime       = "nodejs18.x"
   handler       = "index.handler"
+  environment {
+    variables = {
+      CUSTOMER_API_URL  = data.terraform_remote_state.infra.outputs.api_gateway_url
+    }
+  }
 }
 
 resource "aws_lambda_function" "create-user" {
@@ -67,6 +72,11 @@ resource "aws_lambda_function" "create-user" {
   s3_key        = "create-user.zip"
   runtime       = "nodejs18.x"
   handler       = "index.handler"
+  environment {
+    variables = {
+      CUSTOMER_API_URL  = data.terraform_remote_state.infra.outputs.api_gateway_url
+    }
+  }
 }
 
 
@@ -77,7 +87,13 @@ resource "aws_lambda_function" "auth-middleware" {
   s3_key        = "middleware.zip"
   runtime       = "nodejs18.x"
   handler       = "index.handler"
+  environment {
+    variables = {
+      CUSTOMER_API_URL  = data.terraform_remote_state.infra.outputs.api_gateway_url
+    }
+  }
 }
+
 
 
 

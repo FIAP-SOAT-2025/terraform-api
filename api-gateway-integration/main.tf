@@ -57,7 +57,7 @@ resource "aws_lambda_function" "auth-user" {
   s3_bucket     = "lambda-code-tc3-g38"
   s3_key        = "auth-user.zip"
   runtime       = "nodejs18.x"
-  handler       = "index.js"
+  handler       = "index.handler"
 }
 
 resource "aws_lambda_function" "create-user" {
@@ -66,7 +66,7 @@ resource "aws_lambda_function" "create-user" {
   s3_bucket     = "lambda-code-tc3-g38"
   s3_key        = "create-user.zip"
   runtime       = "nodejs18.x"
-  handler       = "index.js"
+  handler       = "index.handler"
 }
 
 
@@ -76,7 +76,8 @@ resource "aws_lambda_function" "auth-middleware" {
   s3_bucket     = "lambda-code-tc3-g38"
   s3_key        = "middleware.zip"
   runtime       = "nodejs18.x"
-  handler       = "index.js"
+  handler       = "index.handler"
 }
+
 
 

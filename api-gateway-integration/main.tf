@@ -48,3 +48,25 @@ resource "aws_apigatewayv2_route" "root_route" {
   route_key = "ANY /"
   target    = "integrations/${aws_apigatewayv2_integration.lanchonete_integration.id}"
 }
+
+resource "aws_lambda_function" "auth-user" {
+  function_name = "auth-user-function"
+  role          = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/LabRole"
+  s3_bucket     = "lambda-code-tc3-g38"
+  s3_key        = "auth-user.zip"
+}
+
+resource "aws_lambda_function" "create-user" {
+  function_name = "create-user-function"
+  role          = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/LabRole"
+  s3_bucket     = "lambda-code-tc3-g38"
+  s3_key        = "create-user.zip"
+}
+
+
+resource "aws_lambda_function" "auth-middleware" {
+  function_name = "middleware-function"
+  role          = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/LabRole"
+  s3_bucket     = "lambda-code-tc3-g38"
+  s3_key        = "middleware.zip"  
+}

@@ -30,8 +30,36 @@ provider "aws" {
   region = "us-east-1"
 }
 
+resource "aws_cognito_user_pool" "lanchonete_user_pool" {
+  name = "lanchonete-user-pool"
+
+  password_policy {
+    minimum_length    = 8
+    require_lowercase = true
+    require_uppercase = true
+    require_numbers   = true
+    require_symbols   = false
+  }
+
+  auto_verified_attributes = ["email"]
+  tags = {
+    Name = "lanchonete-user-pool"
+  }
+}
+
+resource "aws_cognito_user_pool_client" "lanchonete_app_client" {
+  name         = "lanchonete-app-client"
+  user_pool_id = aws_cognito_user_pool.lanchonete_user_pool.id
+
+  generate_secret = false
+  explicit_auth_flows = [
+    "ALLOW_USER_PASSWORD_AUTH",
+    "ALLOW_REFRESH_TOKEN_AUTH",
+  ]
+}
+
 resource "aws_apigatewayv2_integration" "lanchonete_integration" {
-  api_id           = data.terraform_remote_state.infra.outputs.api_gateway_id 
+  api_id           = data.terraform_remote_state.infra.outputs.api_gateway_id
   integration_type = "HTTP_PROXY"
   integration_uri  = data.terraform_remote_state.api.outputs.lanchonete_api_listener_arn
   connection_type  = "VPC_LINK"
@@ -61,6 +89,8 @@ resource "aws_lambda_function" "auth-user" {
   environment {
     variables = {
       CUSTOMER_API_URL  = data.terraform_remote_state.infra.outputs.api_gateway_url
+      COGNITO_USER_POOL_ID = aws_cognito_user_pool.lanchonete_user_pool.id
+      COGNITO_CLIENT_ID = aws_cognito_user_pool_client.lanchonete_app_client.id 
     }
   }
 }
@@ -75,6 +105,8 @@ resource "aws_lambda_function" "create-user" {
   environment {
     variables = {
       CUSTOMER_API_URL  = data.terraform_remote_state.infra.outputs.api_gateway_url
+      COGNITO_USER_POOL_ID = aws_cognito_user_pool.lanchonete_user_pool.id
+      COGNITO_CLIENT_ID = aws_cognito_user_pool_client.lanchonete_app_client.id
     }
   }
 }
@@ -90,6 +122,7 @@ resource "aws_lambda_function" "auth-middleware" {
   environment {
     variables = {
       CUSTOMER_API_URL  = data.terraform_remote_state.infra.outputs.api_gateway_url
+      COGNITO_USER_POOL_ID = aws_cognito_user_pool.lanchonete_user_pool.id 
     }
   }
 }

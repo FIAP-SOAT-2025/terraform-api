@@ -151,11 +151,11 @@ resource "aws_apigatewayv2_integration" "lanchonete_integration" {
 
 
 
-resource "aws_lambda_function" "auth-user" {
-  function_name = "auth-user-function"
+resource "aws_lambda_function" "auth-customer" {
+  function_name = "auth-customer-function"
   role          = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/LabRole"
   s3_bucket     = "lambda-code-tc3-g38"
-  s3_key        = "auth-user.zip"
+  s3_key        = "auth-customer.zip"
   runtime       = "nodejs18.x"
   handler       = "index.handler"
   environment {
@@ -167,11 +167,11 @@ resource "aws_lambda_function" "auth-user" {
   }
 }
 
-resource "aws_lambda_function" "create-user" {
-  function_name = "create-user-function"
+resource "aws_lambda_function" "create-customer" {
+  function_name = "create-customer-function"
   role          = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/LabRole"
   s3_bucket     = "lambda-code-tc3-g38"
-  s3_key        = "create-user.zip"
+  s3_key        = "create-customer.zip"
   runtime       = "nodejs18.x"
   handler       = "index.handler"
   environment {

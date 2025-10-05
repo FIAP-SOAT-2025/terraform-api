@@ -23,7 +23,7 @@ spec:
     spec:
       containers:
       - name: api
-        image: fealves/tc2:latest
+        image: tlnob/tc2:latest # TODO
         imagePullPolicy: Always
         ports:
         - containerPort: 3000

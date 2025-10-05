@@ -11,7 +11,7 @@ spec:
     spec:
       containers:
       - name: migrate-db
-        image: fealves/tc2:latest
+        image: tlnob/tc2:latest # TODO
         imagePullPolicy: IfNotPresent
         command: ["sh", "-c", "npx prisma migrate deploy && npx prisma db seed"]
         envFrom:

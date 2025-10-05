@@ -76,6 +76,26 @@ resource "aws_apigatewayv2_authorizer" "cognito_authorizer" {
   }
 }
 
+# Lambda Authorizer para Middleware
+resource "aws_apigatewayv2_authorizer" "middleware_authorizer" {
+  name            = "MiddlewareAuthorizer"
+  api_id          = data.terraform_remote_state.infra.outputs.api_gateway_id
+  authorizer_type = "REQUEST"
+  
+  authorizer_uri = aws_lambda_function.auth-middleware.invoke_arn
+  authorizer_payload_format_version = "2.0"
+  
+  # Passa todos os headers, query params e path params para o lambda
+  identity_sources = [
+    "$request.header.Authorization",
+    "$request.header.Content-Type",
+    "$context.path",
+    "$context.httpMethod"
+  ]
+  
+  authorizer_result_ttl_in_seconds = 0  # Não cachear para sempre executar o middleware
+}
+
 resource "aws_apigatewayv2_integration" "auth_user_integration" {
   api_id             = data.terraform_remote_state.infra.outputs.api_gateway_id
   integration_type   = "AWS_PROXY"
@@ -111,7 +131,7 @@ resource "aws_apigatewayv2_route" "create-customer_route" {
 resource "aws_apigatewayv2_route" "create_customer_alias_route" {
   api_id            = data.terraform_remote_state.infra.outputs.api_gateway_id
   route_key         = "POST /customer"
-  target            = "integrations/${aws_apigatewayv2_integration.create-customer_integration.id}"
+  target            = "integrations/${aws_apigatewayv2_integration.lanchonete_integration.id}" 
   authorization_type  = "NONE"
   authorizer_id     = null
 }
@@ -129,8 +149,8 @@ resource "aws_apigatewayv2_route" "proxy_route" {
   api_id    = data.terraform_remote_state.infra.outputs.api_gateway_id
   route_key = "ANY /{proxy+}"
   target    = "integrations/${aws_apigatewayv2_integration.lanchonete_integration.id}"
-  authorization_type  = "JWT" 
-  authorizer_id     = aws_apigatewayv2_authorizer.cognito_authorizer.id
+  authorization_type  = "CUSTOM" 
+  authorizer_id     = aws_apigatewayv2_authorizer.middleware_authorizer.id
 }
 
 resource "aws_lambda_permission" "apigw_auth_user_permission" {
@@ -145,6 +165,15 @@ resource "aws_lambda_permission" "apigw_create-customer_permission" {
   statement_id  = "AllowAPIGWInvokeCreateUser"
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.create-customer.function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "arn:aws:execute-api:${var.aws_region}:${data.aws_caller_identity.current.account_id}:${data.terraform_remote_state.infra.outputs.api_gateway_id}/*/*"
+}
+
+# Permissão para o API Gateway invocar a função de middleware
+resource "aws_lambda_permission" "apigw_middleware_permission" {
+  statement_id  = "AllowAPIGWInvokeMiddleware"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.auth-middleware.function_name
   principal     = "apigateway.amazonaws.com"
   source_arn    = "arn:aws:execute-api:${var.aws_region}:${data.aws_caller_identity.current.account_id}:${data.terraform_remote_state.infra.outputs.api_gateway_id}/*/*"
 }
@@ -167,6 +196,7 @@ resource "aws_lambda_function" "auth-customer" {
   s3_key        = "auth-customer.zip"
   runtime       = "nodejs18.x"
   handler       = "index.handler"
+  timeout       = 30
   environment {
     variables = {
       CUSTOMER_API_URL  = data.terraform_remote_state.infra.outputs.api_gateway_url
@@ -183,6 +213,7 @@ resource "aws_lambda_function" "create-customer" {
   s3_key        = "create-customer.zip"
   runtime       = "nodejs18.x"
   handler       = "index.handler"
+  timeout       = 30
   environment {
     variables = {
       CUSTOMER_API_URL  = data.terraform_remote_state.infra.outputs.api_gateway_url
@@ -200,6 +231,7 @@ resource "aws_lambda_function" "auth-middleware" {
   s3_key        = "middleware.zip"
   runtime       = "nodejs18.x"
   handler       = "index.handler"
+  timeout       = 30
   environment {
     variables = {
       CUSTOMER_API_URL  = data.terraform_remote_state.infra.outputs.api_gateway_url
@@ -218,4 +250,37 @@ resource "aws_apigatewayv2_route" "swagger_assets_route" {
   # CRUCIAL: Set to NONE so the browser can load CSS/JS without a token
   authorization_type  = "NONE"
   authorizer_id     = null 
+}
+
+# Rotas específicas que passam pelo middleware
+resource "aws_apigatewayv2_route" "order_by_id_route" {
+  api_id            = data.terraform_remote_state.infra.outputs.api_gateway_id
+  route_key         = "GET /order/{id}"
+  target            = "integrations/${aws_apigatewayv2_integration.lanchonete_integration.id}"
+  authorization_type = "CUSTOM"
+  authorizer_id     = aws_apigatewayv2_authorizer.middleware_authorizer.id
+}
+
+resource "aws_apigatewayv2_route" "orders_route" {
+  api_id            = data.terraform_remote_state.infra.outputs.api_gateway_id
+  route_key         = "ANY /order"
+  target            = "integrations/${aws_apigatewayv2_integration.lanchonete_integration.id}"
+  authorization_type = "CUSTOM"
+  authorizer_id     = aws_apigatewayv2_authorizer.middleware_authorizer.id
+}
+
+resource "aws_apigatewayv2_route" "items_route" {
+  api_id            = data.terraform_remote_state.infra.outputs.api_gateway_id
+  route_key         = "ANY /item"
+  target            = "integrations/${aws_apigatewayv2_integration.lanchonete_integration.id}"
+  authorization_type = "CUSTOM"
+  authorizer_id     = aws_apigatewayv2_authorizer.middleware_authorizer.id
+}
+
+resource "aws_apigatewayv2_route" "item_by_id_route" {
+  api_id            = data.terraform_remote_state.infra.outputs.api_gateway_id
+  route_key         = "GET /item/{id}"
+  target            = "integrations/${aws_apigatewayv2_integration.lanchonete_integration.id}"
+  authorization_type = "CUSTOM"
+  authorizer_id     = aws_apigatewayv2_authorizer.middleware_authorizer.id
 }

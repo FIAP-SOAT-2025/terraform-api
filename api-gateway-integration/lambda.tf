@@ -2,18 +2,6 @@ data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 data "aws_partition" "current" {}
 
-# data "archive_file" "create_customer_zip" {
-#   type        = "zip"
-#   source_dir  = "${path.module}/lambdas/create-customer"
-#   output_path = "${path.module}/lambdas/create-customer.zip"
-# }
-
-# data "archive_file" "get_customer_zip" {
-#   type        = "zip"
-#   source_dir  = "${path.module}/lambdas/get-customer"
-#   output_path = "${path.module}/lambdas/get-customer.zip"
-# }
-
 resource "aws_lambda_function" "create_customer" {
   function_name    = "CreateCustomer"
   s3_bucket     = "lambda-code-tc3-g38"
@@ -53,7 +41,6 @@ resource "aws_lambda_function" "get_customer_by_cpf" {
     }
   }
 }
-
 
 resource "aws_lambda_permission" "api_gw_create_customer" {
   statement_id  = "AllowAPIGatewayInvokeCreateCustomer"

@@ -1,6 +1,6 @@
 terraform {
   backend "s3" {
-    bucket = "terraform-state-tc3-g38-lanchonete"
+    bucket = "terraform-state-tc3-g38-lanchonete-v1"
     key    = "api/terraform.tfstate"
     region = "us-east-1"
   }
@@ -33,11 +33,11 @@ provider "aws" {
 
 # Data sources
 data "aws_eks_cluster" "cluster" {
-  name = "eks-${var.projectName}"
+  name = "eks-${var.projectName}-v1"
 }
 
 data "aws_eks_cluster_auth" "auth" {
-  name = "eks-${var.projectName}"
+  name = "eks-${var.projectName}-v1"
 }
 
 # Configure kubectl provider

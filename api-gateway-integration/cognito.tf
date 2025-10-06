@@ -5,7 +5,6 @@ resource "aws_cognito_user_pool" "customer_pool" {
     name = "cpf"
     attribute_data_type = "String"
     mutable             = false
-    # CORREÇÃO: Altere de 'true' para 'false'
     required            = false 
     string_attribute_constraints {
       min_length = 11
@@ -15,8 +14,7 @@ resource "aws_cognito_user_pool" "customer_pool" {
   schema {
     name = "nome"
     attribute_data_type = "String"
-    mutable             = true
-    # CORREÇÃO: Altere de 'true' para 'false'
+    mutable             = false
     required            = false
   }
 

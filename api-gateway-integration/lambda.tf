@@ -2,23 +2,22 @@ data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 data "aws_partition" "current" {}
 
-data "archive_file" "create_customer_zip" {
-  type        = "zip"
-  source_dir  = "${path.module}/lambdas/create-customer"
-  output_path = "${path.module}/lambdas/create-customer.zip"
-}
+# data "archive_file" "create_customer_zip" {
+#   type        = "zip"
+#   source_dir  = "${path.module}/lambdas/create-customer"
+#   output_path = "${path.module}/lambdas/create-customer.zip"
+# }
 
-data "archive_file" "get_customer_zip" {
-  type        = "zip"
-  source_dir  = "${path.module}/lambdas/get-customer"
-  output_path = "${path.module}/lambdas/get-customer.zip"
-}
+# data "archive_file" "get_customer_zip" {
+#   type        = "zip"
+#   source_dir  = "${path.module}/lambdas/get-customer"
+#   output_path = "${path.module}/lambdas/get-customer.zip"
+# }
 
 resource "aws_lambda_function" "create_customer" {
   function_name    = "CreateCustomer"
-  filename         = data.archive_file.create_customer_zip.output_path
-  source_code_hash = data.archive_file.create_customer_zip.output_base64sha256
-  
+  s3_bucket     = "lambda-code-tc3-g38"
+  s3_key        = "create-customer.zip"
   handler = "index.handler"
   runtime = "nodejs18.x"
   role    = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/LabRole"
@@ -37,8 +36,8 @@ resource "aws_lambda_function" "create_customer" {
 
 resource "aws_lambda_function" "get_customer_by_cpf" {
   function_name    = "GetCustomerByCPF"
-  filename         = data.archive_file.get_customer_zip.output_path
-  source_code_hash = data.archive_file.get_customer_zip.output_base64sha256
+  s3_bucket     = "lambda-code-tc3-g38"
+  s3_key        = "get-customer.zip"
 
   handler = "index.handler"
   runtime = "nodejs18.x"
